@@ -1,0 +1,14 @@
+# Keep LF line endings in the repo and in every checkout, on every OS.
+* text=auto eol=lf
+
+# Binary files: never touch
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.mp4 binary
+*.wav binary
+*.ogg binary
+*.fbx binary
+*.data binary
