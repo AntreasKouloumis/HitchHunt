@@ -1,0 +1,16 @@
+{
+    "name": "LudoGrade.HitchHunt.Lab",
+    "rootNamespace": "LudoGrade.HitchHunt.Lab",
+    "references": [
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

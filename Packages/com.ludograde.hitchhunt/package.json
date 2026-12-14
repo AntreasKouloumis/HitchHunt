@@ -1,0 +1,30 @@
+{
+  "name": "com.ludograde.hitchhunt",
+  "version": "0.1.0",
+  "displayName": "HitchHunt",
+  "description": "Finds frame spikes in Unity Profiler captures and traces each one to its markers, GC allocations and likely cause. Part of LudoGrade.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "keywords": [
+    "profiler",
+    "performance",
+    "frame spikes",
+    "hitches",
+    "ludograde"
+  ],
+  "author": {
+    "name": "Antreas Kouloumis",
+    "url": "https://www.antreaskouloumis.com"
+  },
+  "documentationUrl": "https://github.com/AntreasKouloumis/HitchHunt",
+  "dependencies": {
+    "com.unity.ugui": "2.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Planted Spikes",
+      "description": "A scene that plants one known spike per HitchHunt cause, with an evaluator that scores a capture against them.",
+      "path": "Samples~/PlantedSpikes"
+    }
+  ]
+}

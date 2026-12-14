@@ -1,0 +1,13 @@
+{
+  "name": "hitchhunt",
+  "version": "0.1.0",
+  "description": "Finds frame spikes in Unity Profiler captures and traces each one to the code that caused it, with a sourced fix. Part of LudoGrade.",
+  "author": {
+    "name": "Antreas Kouloumis",
+    "url": "https://www.antreaskouloumis.com"
+  },
+  "homepage": "https://github.com/AntreasKouloumis/HitchHunt",
+  "repository": "https://github.com/AntreasKouloumis/HitchHunt",
+  "license": "MIT",
+  "keywords": ["unity", "profiler", "performance", "frame spikes", "ludograde"]
+}
