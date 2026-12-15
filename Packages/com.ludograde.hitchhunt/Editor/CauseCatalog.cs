@@ -23,6 +23,7 @@ namespace LudoGrade.HitchHunt.Editor
         public const string GpuWait = "gpu-wait";
         public const string JobWait = "job-wait";
         public const string Script = "script";
+        public const string Unknown = "unknown";
 
         public const string GcAllocMarker = "GC.Alloc";
         public const string EditorLoopMarker = "EditorLoop";
@@ -35,16 +36,16 @@ namespace LudoGrade.HitchHunt.Editor
         {
             new(GcCollect, exact: new[] { "GC.Collect" }),
             new(ShaderCompile, exact: new[] { "Shader.CreateGPUProgram", "CreateGPUProgram", "Shader.Parse" }),
-            new(UiRebuild, exact: new[] { "Canvas.SendWillRenderCanvases", "Canvas.BuildBatch", "UGUI.Rendering.UpdateBatches", "PostLateUpdate.UpdateRectTransform" }, prefixes: new[] { "CanvasUpdate." }),
+            new(UiRebuild, exact: new[] { "Canvas.SendWillRenderCanvases", "Canvas.BuildBatch", "UGUI.Rendering.UpdateBatches", "PostLateUpdate.UpdateRectTransform" }, prefixes: new[] { "CanvasUpdate.", "CanvasRenderer.Sync" }),
             new(UploadBufferResize, exact: new[] { "AsyncUploadManager.AsyncBufferResized", "AsyncUploadManager.AsyncBufferDelete" }),
             new(Jit, exact: new[] { "Mono.JIT" }),
             new(ExpensiveApi, exact: new[] { "Animation.DestroyAnimationClip", "Animation.AddClip", "Animation.RemoveClip", "Animation.Clone", "Animation.Deactivate", "Rigidbody.SetKinematic" }),
             new(GpuWait, exact: new[] { "Gfx.WaitForPresentOnGfxThread", "Gfx.PresentFrame", "WaitForTargetFPS", "Gfx.WaitForRenderThread" }, suffixes: new[] { ".WaitForLastPresent" }),
-            new(SyncLoad, exact: new[] { "AssetBundle.asset", "AssetBundle.allAssets", "File.Read" }, prefixes: new[] { "Loading.", "Resources.Load", "SerializedFile" }),
+            new(SyncLoad, exact: new[] { "AssetBundle.asset", "AssetBundle.allAssets", "File.Read", "File.Open", "ReadObjectFromSerializedFile" }, prefixes: new[] { "Loading.", "Resources.Load", "SerializedFile" }),
             new(JobWait, exact: new[] { "Semaphore.WaitForSignal", "JobHandle.Complete", "WaitForJobGroupID" }),
-            new(InstantiateBurst, prefixes: new[] { "Instantiate" }),
-            new(DestroyBurst, prefixes: new[] { "Destroy" }),
-            new(Physics, prefixes: new[] { "Physics." }),
+            new(InstantiateBurst, exact: new[] { "GameObject.ActivateAwakeRecursively" }, prefixes: new[] { "Instantiate" }),
+            new(DestroyBurst, exact: new[] { "GameObject.Deactivate" }, prefixes: new[] { "Destroy" }),
+            new(Physics, prefixes: new[] { "Physics.", "Px", "PhysX." }),
         };
 
         /// <summary>The cause id for a marker name, or an empty string when the marker is not a known cause.</summary>
@@ -60,12 +61,26 @@ namespace LudoGrade.HitchHunt.Editor
             return string.Empty;
         }
 
-        /// <summary>The cause for a top marker: a known cause, or "script" for everything else.</summary>
-        public static string ClassifyOrScript(string markerName)
+        /// <summary>
+        /// The cause for a top marker: a known cause, "script" for a script method sample, or "unknown" for anything else
+        /// (an engine marker the catalog does not know, a custom ProfilerMarker, or the Profiler's unaccounted time).
+        /// </summary>
+        public static string ClassifyMarker(string markerName)
         {
             string cause = Classify(markerName);
-            return cause.Length > 0 ? cause : Script;
+            if (cause.Length > 0)
+                return cause;
+
+            return IsScriptMarker(markerName) ? Script : Unknown;
         }
+
+        /// <summary>
+        /// True for samples Unity writes for script methods: "Assembly.dll!Namespace::Class.Method() [Invoke]" in Unity 6,
+        /// "Class.Method()" in older versions.
+        /// </summary>
+        public static bool IsScriptMarker(string markerName) =>
+            !string.IsNullOrEmpty(markerName)
+            && (markerName.Contains(".dll!", StringComparison.Ordinal) || markerName.Contains("()", StringComparison.Ordinal));
 
         private readonly struct Rule
         {
@@ -104,7 +119,7 @@ namespace LudoGrade.HitchHunt.Editor
         public static IReadOnlyList<string> AllIds { get; } = new[]
         {
             GcCollect, GcAlloc, InstantiateBurst, DestroyBurst, ShaderCompile, Physics, UiRebuild,
-            SyncLoad, UploadBufferResize, Jit, ExpensiveApi, GpuWait, JobWait, Script,
+            SyncLoad, UploadBufferResize, Jit, ExpensiveApi, GpuWait, JobWait, Script, Unknown,
         };
     }
 }

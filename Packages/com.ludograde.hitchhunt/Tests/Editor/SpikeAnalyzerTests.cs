@@ -67,8 +67,8 @@ namespace LudoGrade.HitchHunt.Editor.Tests
             List<SampleNode> nodes = new()
             {
                 new SampleNode("PlayerLoop", "PlayerLoop", 0.5f, 25f, 1),
-                new SampleNode("EnemySpawner.Update", "PlayerLoop/EnemySpawner.Update", 2f, 12f, 1),
-                new SampleNode("Instantiate", "PlayerLoop/EnemySpawner.Update/Instantiate", 10f, 10f, 48),
+                new SampleNode("EnemySpawner.Update()", "PlayerLoop/EnemySpawner.Update()", 2f, 12f, 1),
+                new SampleNode("Instantiate", "PlayerLoop/EnemySpawner.Update()/Instantiate", 10f, 10f, 48),
                 new SampleNode("Instantiate", "PlayerLoop/WaveDirector.Update/Instantiate", 1f, 1f, 2),
             };
 
@@ -78,9 +78,9 @@ namespace LudoGrade.HitchHunt.Editor.Tests
             Assert.AreEqual("Instantiate", markers[0].name);
             Assert.AreEqual(11f, markers[0].selfMs, 0.001f);
             Assert.AreEqual(50, markers[0].calls);
-            Assert.AreEqual("PlayerLoop/EnemySpawner.Update/Instantiate", markers[0].path);
+            Assert.AreEqual("PlayerLoop/EnemySpawner.Update()/Instantiate", markers[0].path);
             Assert.AreEqual(CauseCatalog.InstantiateBurst, markers[0].cause);
-            Assert.AreEqual("EnemySpawner.Update", markers[1].name);
+            Assert.AreEqual("EnemySpawner.Update()", markers[1].name);
             Assert.AreEqual(CauseCatalog.Script, markers[1].cause);
         }
 
@@ -180,6 +180,21 @@ namespace LudoGrade.HitchHunt.Editor.Tests
         }
 
         [Test]
+        public void Offenders_IgnoreMarkersUnderTheMinimum()
+        {
+            List<SpikeFrame> spikes = new()
+            {
+                Spike("EnemySpawner.Update", 6f, "Inl_On Record Render Graph", 0.18f),
+                Spike("EnemySpawner.Update", 9f, "Inl_On Record Render Graph", 0.15f),
+            };
+
+            List<Offender> offenders = SpikeAnalyzer.BuildOffenders(spikes, 3, 0.5f);
+
+            Assert.AreEqual(1, offenders.Count);
+            Assert.AreEqual("EnemySpawner.Update", offenders[0].name);
+        }
+
+        [Test]
         public void Percentile_UsesNearestRank()
         {
             List<float> sorted = new() { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10f };
@@ -205,8 +220,8 @@ namespace LudoGrade.HitchHunt.Editor.Tests
         private static SpikeFrame Spike(string first, float firstMs, string second, float secondMs)
         {
             SpikeFrame spike = new();
-            spike.topMarkers.Add(new MarkerSample { name = first, selfMs = firstMs, cause = CauseCatalog.ClassifyOrScript(first) });
-            spike.topMarkers.Add(new MarkerSample { name = second, selfMs = secondMs, cause = CauseCatalog.ClassifyOrScript(second) });
+            spike.topMarkers.Add(new MarkerSample { name = first, selfMs = firstMs, cause = CauseCatalog.ClassifyMarker(first) });
+            spike.topMarkers.Add(new MarkerSample { name = second, selfMs = secondMs, cause = CauseCatalog.ClassifyMarker(second) });
             return spike;
         }
 

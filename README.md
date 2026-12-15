@@ -23,6 +23,7 @@ Tested on Unity 6000.3.9f1 with the Planted Spikes sample: 8 kinds of spike, eac
 | False alarms | **0** |
 | Other spike frames | 2, both Play mode startup (`Mono.JIT`), correctly classed as JIT |
 | Median frame | 1.82 ms (p95 2.46 ms) with Editor overhead excluded |
+| Skill eval | A fresh agent with only the skill, the report and the project traced all 8 planted causes to the right file and line, at high confidence, plus the startup JIT as engine code |
 
 Run it yourself: import the sample, build its scene, record, and pick **Tools > HitchHunt Lab > Evaluate Capture...** ([sample guide](Packages/com.ludograde.hitchhunt/Samples~/PlantedSpikes/README.md)).
 

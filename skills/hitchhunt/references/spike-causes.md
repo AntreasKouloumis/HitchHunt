@@ -10,8 +10,8 @@ Marker names marked **confirmed** were checked against the Planted Spikes eval o
 
 - **Markers:** `GC.Collect`
 - **Means:** The garbage collector ran and paused program code until it finished. It runs because managed allocations filled the heap, so the real cause is the allocations that came before.
-- **Fix:** Find the allocations (see gc-alloc) and remove them from per-frame code. If the project has Incremental GC turned off, turning it on spreads the work over several frames.
-- **Source:** [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers)
+- **Fix:** Find the allocations (see gc-alloc) and remove them from per-frame code. If the project has Incremental GC turned off, turning it on spreads the work over several frames. If the code calls `System.GC.Collect()` during play, remove the call: it runs a full, blocking collection. Collect only behind a loading screen.
+- **Source:** [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers), [Unity Manual: Configuring garbage collection](https://docs.unity.com/en-us/engine/current/manual/analysis/performance-memory/managed-memory/disabling-garbage-collection)
 
 ## gc-alloc: managed allocations in the frame
 
@@ -20,16 +20,16 @@ Marker names marked **confirmed** were checked against the Planted Spikes eval o
 - **Fix:** Reuse buffers and collections instead of creating them per frame, cache results, avoid LINQ, string concatenation and boxing in hot paths, and pool objects with `UnityEngine.Pool`. Turn on allocation call stacks in the Profiler to get the exact line.
 - **Source:** [Unity Manual: Pooling and reusing objects](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/performance-memory/managed-memory/optimizing-code-managed-memory/reusable-code), [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers)
 
-## instantiate-burst: many objects created at once (confirmed)
+## instantiate-burst: many objects created or activated at once (confirmed)
 
-- **Markers:** names starting with `Instantiate`
-- **Means:** Objects were cloned from prefabs during gameplay. Instantiating many at once, or one heavy prefab, costs the clone itself plus every `Awake` and `OnEnable` on it.
-- **Fix:** Create the objects ahead of time at load and take them from a pool. Spread unavoidable creation over several frames.
+- **Markers:** names starting with `Instantiate`, and `GameObject.ActivateAwakeRecursively` (confirmed)
+- **Means:** Objects were cloned from prefabs or switched on during gameplay. Instantiating many at once, or one heavy prefab, costs the clone itself plus every `Awake` and `OnEnable` on it. `SetActive(true)` on many objects costs their `Awake` and `OnEnable` the same way.
+- **Fix:** Create the objects ahead of time at load and take them from a pool. Spread unavoidable creation and activation over several frames.
 - **Source:** [Unity Manual: Pooling and reusing objects](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/performance-memory/managed-memory/optimizing-code-managed-memory/reusable-code)
 
-## destroy-burst: many objects destroyed at once (confirmed)
+## destroy-burst: many objects destroyed or deactivated at once (confirmed)
 
-- **Markers:** names starting with `Destroy`, often under `Update.ScriptRunDelayedDynamicFrameRate`, where Unity runs delayed `Object.Destroy` calls
+- **Markers:** `GameObject.Deactivate` (confirmed) and names starting with `Destroy`, often under `Update.ScriptRunDelayedDynamicFrameRate`, where Unity runs delayed `Object.Destroy` calls
 - **Means:** Objects were destroyed in a burst, which also feeds the garbage collector.
 - **Fix:** Return objects to a pool instead of destroying them.
 - **Source:** [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers), [Unity Manual: Pooling and reusing objects](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/performance-memory/managed-memory/optimizing-code-managed-memory/reusable-code)
@@ -43,21 +43,21 @@ Marker names marked **confirmed** were checked against the Planted Spikes eval o
 
 ## physics: physics simulation or callbacks
 
-- **Markers:** names starting with `Physics.`, chiefly `Physics.Processing`, `Physics.Simulate`, `Physics.FetchResults`, `Physics.ProcessReports` and its children `Physics.Contacts`, `Physics.TriggerEnterExits`, `Physics.TriggerStays`
-- **Means:** `Physics.Processing` is the main thread waiting for the simulation. `Physics.ProcessReports` is your collision and trigger callbacks. A spike can also come from several fixed steps running in one frame to catch up after a slow frame.
-- **Fix:** For simulation cost: fewer active rigidbodies and colliders, simpler collider shapes, a tighter collision matrix. For callback cost: move work out of `OnTriggerStay` and `OnCollisionStay`. For catch-up steps: fix the slow frame that caused them, or lower Maximum Allowed Timestep.
-- **Source:** [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers)
+- **Markers:** names starting with `Px` or `PhysX.` (PhysX internals, `PxScene.simulate` confirmed), and names starting with `Physics.`, chiefly `Physics.Processing`, `Physics.Simulate`, `Physics.FetchResults`, `Physics.ProcessReports` and its children `Physics.Contacts`, `Physics.TriggerEnterExits`, `Physics.TriggerStays`
+- **Means:** `Physics.Processing` is the main thread waiting for the simulation. `Physics.ProcessReports` is your collision and trigger callbacks. A spike can also come from several fixed steps running in one frame to catch up after a slow frame. With Simulation Mode set to Script, the project calls `Physics.Simulate` itself, and each call runs a full step.
+- **Fix:** For simulation cost: fewer active rigidbodies and colliders, simpler collider shapes, a tighter collision matrix. For callback cost: move work out of `OnTriggerStay` and `OnCollisionStay`. For catch-up steps: fix the slow frame that caused them, or lower Maximum Allowed Timestep. For script-driven simulation: call `Physics.Simulate` with a fixed step, once per step that is due, and never loop it inside one frame to reach a time target.
+- **Source:** [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers), [Unity Scripting API: Physics.Simulate](https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/physics/simulate)
 
 ## ui-rebuild: Unity UI canvas rebuilt
 
-- **Markers:** `CanvasUpdate.Layout` and `CanvasUpdate.PreRender` (confirmed), `UGUI.Rendering.UpdateBatches` (confirmed), `Canvas.SendWillRenderCanvases`, `Canvas.BuildBatch`, `PostLateUpdate.UpdateRectTransform`
+- **Markers:** `CanvasUpdate.Layout` and `CanvasUpdate.PreRender` (confirmed), `UGUI.Rendering.UpdateBatches` (confirmed), names starting with `CanvasRenderer.Sync` (confirmed), `Canvas.SendWillRenderCanvases`, `Canvas.BuildBatch`, `PostLateUpdate.UpdateRectTransform`
 - **Means:** A UI element changed, so its whole canvas rebuilt its geometry and batches. If it shows up every frame, something on that canvas moves or changes every frame.
 - **Fix:** Split moving or changing UI into its own small canvas, away from static UI. Avoid animating layout, and disable hidden UI instead of leaving it active.
 - **Source:** [Unity Support: Split canvas for dynamic objects](https://support.unity.com/hc/en-us/articles/115000355466-Split-canvas-for-dynamic-objects), [Unity Learn: Optimizing Unity UI](https://learn.unity.com/tutorial/optimizing-unity-ui)
 
 ## sync-load: asset loaded on the main thread
 
-- **Markers:** `File.Read` (confirmed), names starting with `Loading.`, `Resources.Load` or `SerializedFile`, and `AssetBundle.asset` or `AssetBundle.allAssets`
+- **Markers:** `File.Read`, `File.Open` and `ReadObjectFromSerializedFile` (confirmed), names starting with `Loading.`, `Resources.Load` or `SerializedFile`, and `AssetBundle.asset` or `AssetBundle.allAssets`
 - **Means:** An asset was read from storage on the main thread, from a synchronous `Resources`, `SceneManager` or AssetBundle call, or from reading an `AssetBundleRequest` result before it finished.
 - **Fix:** Load asynchronously (`LoadAssetAsync`, Addressables) and wait for completion before use, or preload heavy assets during a loading screen.
 - **Source:** [Unity Manual: Analyzing Profiler traces](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/performance-profiler-traces), [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers)
@@ -72,7 +72,7 @@ Marker names marked **confirmed** were checked against the Planted Spikes eval o
 ## jit: method compiled on first call
 
 - **Markers:** `Mono.JIT`
-- **Means:** With the Mono scripting backend, a method compiled the first time it ran. IL2CPP builds do not have this cost.
+- **Means:** With the Mono scripting backend, a method compiled the first time it ran. IL2CPP builds do not have this cost. It is heaviest in the first frames of a capture, while the render pipeline and scripts run for the first time: treat those as startup frames.
 - **Fix:** Build with IL2CPP, or call the expensive code path once during loading.
 - **Source:** [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers)
 
@@ -99,7 +99,14 @@ Marker names marked **confirmed** were checked against the Planted Spikes eval o
 
 ## script: your own code
 
-- **Markers:** any marker that is not one of the above, under `BehaviourUpdate`, `FixedBehaviourUpdate`, `PreLateUpdate.ScriptRunBehaviourLateUpdate`, `CoroutinesDelayedCalls` or `Update.ScriptRunDelayedTasks`. Unity 6 names script samples `Assembly.dll!Namespace::Class.Method() [Invoke]` (confirmed), for example `Game.dll!Game.Enemies::EnemySpawner.Update() [Invoke]`. Older versions and custom markers use `ClassName.Method` or any string.
+- **Markers:** samples of script methods, usually under `BehaviourUpdate`, `FixedBehaviourUpdate`, `PreLateUpdate.ScriptRunBehaviourLateUpdate`, `CoroutinesDelayedCalls` or `Update.ScriptRunDelayedTasks`. Unity 6 names them `Assembly.dll!Namespace::Class.Method() [Invoke]` (confirmed), for example `Game.dll!Game.Enemies::EnemySpawner.Update() [Invoke]`. Older versions write `ClassName.Method()`. Custom `ProfilerMarker` strings come out as `unknown`.
 - **Means:** Time spent in game scripts. The marker name gives the class and method to open. The class is the one that declares the method: an `Update` inherited from a base class shows the base class, so check its subclasses too.
 - **Fix:** Read the method. Look for work that scales with object count, searches (`Find`, `GetComponent`) in loops, and work that could run once and be cached. Add `ProfilerMarker` scopes inside long methods to narrow it down.
+- **Source:** [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers)
+
+## unknown: not in this catalog
+
+- **Markers:** any marker that is not a known cause and not a script method: engine internals the catalog does not list (render pipeline steps such as `Inl_...` markers, `LargeAllocation.Free`), custom `ProfilerMarker` strings, and `Unaccounted time between: ...`.
+- **Means:** The package cannot name the cause from the marker alone. `Unaccounted time between: ...` is time the Profiler recorded no sample for, usually at startup or while the Editor works.
+- **Fix:** Search the project for the marker string: a custom `ProfilerMarker` is the project's own code, so treat it as `script`. Otherwise read the marker's `path` to find what triggered it, and look the marker up in the Profiler markers reference. Report what you cannot tie to code at `info` and `low` confidence.
 - **Source:** [Unity Manual: Profiler markers reference](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/profiler/markers)

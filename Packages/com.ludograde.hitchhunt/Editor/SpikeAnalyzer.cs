@@ -86,7 +86,7 @@ namespace LudoGrade.HitchHunt.Editor
                 report.spikes.Add(BuildSpike(frame, budgetMs, settings));
             }
 
-            report.offenders = BuildOffenders(report.spikes, settings.OffenderRank);
+            report.offenders = BuildOffenders(report.spikes, settings.OffenderRank, settings.MinCauseMs);
             return report;
         }
 
@@ -124,7 +124,7 @@ namespace LudoGrade.HitchHunt.Editor
 
                 if (!byName.TryGetValue(node.Name, out MarkerSample marker))
                 {
-                    marker = new MarkerSample { name = node.Name, cause = CauseCatalog.ClassifyOrScript(node.Name) };
+                    marker = new MarkerSample { name = node.Name, cause = CauseCatalog.ClassifyMarker(node.Name) };
                     byName.Add(node.Name, marker);
                     bestPathSelf.Add(node.Name, float.MinValue);
                 }
@@ -241,8 +241,11 @@ namespace LudoGrade.HitchHunt.Editor
             return causes;
         }
 
-        /// <summary>Markers that rank among the top markers of more than one spike frame, most frequent first.</summary>
-        public static List<Offender> BuildOffenders(List<SpikeFrame> spikes, int rank)
+        /// <summary>
+        /// Markers that rank among the top markers of more than one spike frame, most frequent first. A marker only counts in a
+        /// frame where its self time reaches minSelfMs, so trivial markers that top a quiet frame are not offenders.
+        /// </summary>
+        public static List<Offender> BuildOffenders(List<SpikeFrame> spikes, int rank, float minSelfMs = 0f)
         {
             Dictionary<string, Offender> byName = new();
 
@@ -252,6 +255,9 @@ namespace LudoGrade.HitchHunt.Editor
                 for (int i = 0; i < limit; i++)
                 {
                     MarkerSample marker = spike.topMarkers[i];
+                    if (marker.selfMs < minSelfMs)
+                        continue;
+
                     if (!byName.TryGetValue(marker.name, out Offender offender))
                     {
                         offender = new Offender { name = marker.name, cause = marker.cause };
