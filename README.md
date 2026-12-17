@@ -46,7 +46,7 @@ npx skills add AntreasKouloumis/HitchHunt
 ## Use
 
 1. Record your game with the Unity Profiler and save the capture (.data). A development build gives the cleanest numbers; Play mode works too.
-2. **In Unity:** open **Window > Analysis > HitchHunt**, pick the capture and the target refresh rate, click **Analyze**, then **Export report**.
+2. **In Unity:** open **Window > Analysis > HitchHunt**, pick the capture and the target refresh rate, click **Analyze capture**, then **Export report (JSON)**.
 3. **With an agent:** ask it to hunt the hitches in your capture, or run `/hitchhunt` in Claude Code. The skill makes the report (from the window or in batch mode with `skills/hitchhunt/scripts/run-hitchhunt.ps1` or `.sh`), reads it, traces each spike into your code and writes the findings in the shared [LudoGrade findings format](https://github.com/AntreasKouloumis/LudoGrade/blob/main/FINDINGS.md).
 
 The package works without an agent. The agent adds the tracing into your code and the fixes.
