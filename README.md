@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/icon.png" width="96" alt="HitchHunt"></p>
+
 # HitchHunt
 
 Finds frame spikes in Unity Profiler captures and traces them to code.
